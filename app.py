@@ -194,15 +194,26 @@ if "pending_prompt" not in st.session_state:
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### ⚙️ Settings")
-    provider = st.radio("Model provider", ["OpenAI", "Ollama (local)"], horizontal=True)
+    # Only OpenAI needs a key. If there isn't one, start on Ollama instead,
+    # which runs on your own computer and needs no key at all.
+    api_key = get_setting("OPENAI_API_KEY")
+    provider = st.radio(
+        "Model provider",
+        ["OpenAI", "Ollama (local)"],
+        index=0 if api_key else 1,
+        horizontal=True,
+    )
 
     if provider == "OpenAI":
-        api_key = get_setting("OPENAI_API_KEY")
         model = st.selectbox("Model", ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1"])
         client = OpenAI(api_key=api_key) if api_key else None
         ready = client is not None
         if not ready:
-            st.error("Add OPENAI_API_KEY to .streamlit/secrets.toml (see README).")
+            st.info(
+                "OpenAI needs an API key: add OPENAI_API_KEY to "
+                ".streamlit/secrets.toml (see README).\n\n"
+                "Or choose **Ollama (local)** above, which needs no key."
+            )
     else:
         base_url = get_setting("OLLAMA_BASE_URL", "http://localhost:11434/v1")
         models = list_ollama_models(base_url)

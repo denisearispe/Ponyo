@@ -56,7 +56,9 @@ It runs on an **OpenAI** model by default, or on a free local model through
    ollama pull llama3.1
    ```
    (`qwen2.5` and `mistral-nemo` also work well with tools.)
-3. In the app's sidebar choose **Ollama (local)**.
+3. Start the app. Ollama needs **no API key**: if you haven't added an
+   OpenAI key, the app opens on **Ollama (local)** automatically. Otherwise
+   pick it in the sidebar.
 
 If a model doesn't support tools, Paws automatically answers without them.
 If Ollama runs somewhere other than `http://localhost:11434`, set
