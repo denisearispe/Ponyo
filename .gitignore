@@ -1,0 +1,8 @@
+# Never commit your API key
+.streamlit/secrets.toml
+.env
+
+__pycache__/
+*.pyc
+.venv/
+venv/
