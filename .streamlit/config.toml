@@ -1,5 +1,8 @@
+# Dark, terminal-inspired theme with the Doggie & Kitty yellow as the accent
 [theme]
-primaryColor = "#E8C33A"
-backgroundColor = "#4A72E3"
-secondaryBackgroundColor = "#1E2230"
-textColor = "#FFFFFF"
+base = "dark"
+primaryColor = "#E8B94A"
+backgroundColor = "#1a1918"
+secondaryBackgroundColor = "#232220"
+textColor = "#ece9e1"
+font = "sans serif"
