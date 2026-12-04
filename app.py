@@ -1,12 +1,17 @@
 """
-Doggie & Kitty Companion Co. - "Paws" pet care agent
-----------------------------------------------------
-A Streamlit chatbot with a Claude-Code-style interface:
-  * replies stream in word by word
-  * the bot is an *agent*: it can call tools (book grooming, look up prices,
+Doggie & Kitty Companion Co. - website with the "Paws" chatbot
+--------------------------------------------------------------
+The page looks like our company website (blue, white lettering, yellow borders, the
+pet photos and the grooming services), with Paws, our AI chatbot, in a
+panel on the right side.
+
+  * user and bot messages are shown with st.chat_message, typed with st.chat_input
+  * the chat history is a list of {"role", "content"} dicts in st.session_state
+  * replies come from an OpenAI model (or a local Ollama model) and stream in
+  * Paws is an *agent*: it can call tools (book grooming, look up prices,
     convert pet ages...) and each tool call is shown inline in the chat
-  * works with OpenAI (default) or a free local model through Ollama
-  * the chat history lives in st.session_state so it survives reruns
+  * the API key is never in the code (st.secrets, environment variable,
+    or the password box in the sidebar)
 
 Run with:  python -m streamlit run app.py
 """
@@ -15,50 +20,78 @@ import html
 import json
 import os
 from datetime import date, timedelta
+from pathlib import Path
 
 import streamlit as st
 from openai import OpenAI
 
-from agent import TOOL_LABELS, run_agent
+from agent import OPEN_HOURS, SERVICES, TOOL_LABELS, run_agent
 
 # ---------------------------------------------------------------------------
-# Page setup + custom styling (dark, terminal-inspired look)
+# Page setup + styling: blue page, white lettering, yellow borders
 # ---------------------------------------------------------------------------
-st.set_page_config(page_title="Paws · Doggie & Kitty", page_icon="🐾", layout="centered")
+st.set_page_config(page_title="Doggie & Kitty Companion Co.", page_icon="🐾", layout="wide")
+
+YELLOW = "#F2D14B"
+NAVY = "#1E2230"
 
 st.markdown(
-    """
+    f"""
     <style>
-    /* Monospace font for the "terminal" bits */
-    .mono, .tool-step, .header-meta { font-family: "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace; }
+    /* Fonts: Fredoka for headings, Nunito for text (Google Fonts) */
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap');
+    .stMarkdown, .stButton button, [data-testid="stChatInputTextArea"], .stAlert {{
+        font-family: 'Nunito', 'Segoe UI', sans-serif; }}
 
-    /* Header */
-    .app-title { font-size: 2.1rem; line-height: 1.2; font-weight: 700; margin-bottom: 0; }
-    .app-title .accent { color: #E8B94A; }
-    .header-meta { color: #8f8d88; font-size: 0.75rem; margin: 0.2rem 0 1rem 0; }
-    .header-meta .ok { color: #7bc67b; }
+    /* ----- Website side: white lettering, yellow borders ----- */
+    .site-title {{ font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #ffffff; font-size: clamp(2rem, 2.5vw, 3.2rem);
+        font-weight: 700; line-height: 1.1; margin: 0.5rem 0 0.9rem 0; display: inline-block;
+        border-bottom: 5px solid {YELLOW}; padding-bottom: 0.3rem; }}
+    .site-text {{ color: #ffffff; font-size: 1.08rem; line-height: 1.65; }}
+    .section-title {{ font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #ffffff; font-size: 2rem;
+        font-weight: 600; margin: 1.8rem 0 0.9rem 0; display: inline-block;
+        border-bottom: 4px solid {YELLOW}; padding-bottom: 0.15rem; }}
 
-    /* User messages get a soft card, like a prompt in a terminal */
-    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
-        background: #262624; border: 1px solid #34332f; border-radius: 10px;
-    }
-    [data-testid="stChatMessage"] { padding: 0.6rem 0.9rem; }
+    [data-testid="stImage"] img {{ border: 5px solid {YELLOW}; border-radius: 16px; }}
+    .photo-placeholder {{ border: 5px solid {YELLOW}; background: rgba(30, 34, 48, 0.35); border-radius: 16px;
+        height: 300px; display: flex; align-items: center; justify-content: center; font-size: 6rem; }}
+    .photo-caption {{ text-align: center; color: #ffffff; font-size: 0.95rem; margin-top: 0.4rem; }}
+
+    .service-card {{ background: rgba(30, 34, 48, 0.35); color: #ffffff; border: 3px solid {YELLOW};
+        border-radius: 16px; padding: 1rem 1.2rem; height: 100%; }}
+    .service-card h3 {{ font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #ffffff; font-size: 1.35rem;
+        font-weight: 600; margin: 0 0 0.3rem 0; padding: 0; }}
+    .service-card .price {{ font-family: 'Fredoka', 'Segoe UI', sans-serif; color: {YELLOW};
+        font-size: 1.7rem; font-weight: 700; }}
+    .service-card .meta {{ font-size: 0.9rem; opacity: 0.85; }}
+    .hours {{ color: #ffffff; font-weight: 600; margin-top: 0.9rem; }}
+
+    /* ----- Chat panel on the right ----- */
+    .st-key-chat_panel {{ background: {NAVY}; border: 2px solid {YELLOW}; border-radius: 18px;
+        padding: 1rem 1rem 0.6rem 1rem; }}
+    .chat-head {{ font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #ffffff; font-size: 1.5rem; font-weight: 600; margin: 0; }}
+    .chat-meta {{ color: #9aa3c7; font-size: 0.72rem; margin-bottom: 0.4rem;
+        font-family: Menlo, Consolas, monospace; }}
+    .chat-meta .ok {{ color: #7bc67b; }}
+    .st-key-chat_history {{ border: none !important; }}
+
+    /* User messages get their own card so they look different from Paws */
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
+        background: #2c3456; border-radius: 12px; }}
+    [data-testid="stChatMessage"] {{ padding: 0.55rem 0.8rem; }}
 
     /* Tool call lines:  ● tool_name(args)   ⎿ result */
-    .tool-step { font-size: 0.82rem; margin: 0.35rem 0 0.6rem 0; line-height: 1.45; }
-    .tool-step .dot { color: #7bc67b; }
-    .tool-step .dot.err { color: #e5686a; }
-    .tool-step .name { color: #ece9e1; font-weight: 600; }
-    .tool-step .args { color: #8f8d88; }
-    .tool-step .result { color: #a9a6a0; padding-left: 1.1rem; }
-
-    /* Little "thinking" line while we wait for the first token */
-    .thinking { color: #E8B94A; font-family: Menlo, Consolas, monospace; font-size: 0.85rem; }
+    .tool-step {{ font-family: Menlo, Consolas, monospace; font-size: 0.78rem; margin: 0.3rem 0 0.6rem 0; line-height: 1.45; }}
+    .tool-step .dot {{ color: #7bc67b; }}
+    .tool-step .dot.err {{ color: #e5686a; }}
+    .tool-step .name {{ color: #ffffff; font-weight: 600; }}
+    .tool-step .args {{ color: #9aa3c7; }}
+    .tool-step .result {{ color: #c3c9e4; padding-left: 1.1rem; }}
+    .thinking {{ color: {YELLOW}; font-family: Menlo, Consolas, monospace; font-size: 0.85rem; }}
 
     /* Appointment cards in the sidebar */
-    .appt { background:#262624; border:1px solid #34332f; border-radius:8px;
-            padding:0.5rem 0.7rem; margin-bottom:0.5rem; font-size:0.85rem; }
-    .appt b { color:#E8B94A; }
+    .appt {{ background: #2c3456; border-radius: 8px; padding: 0.5rem 0.7rem; margin-bottom: 0.5rem; font-size: 0.85rem; }}
+    .appt b {{ color: {YELLOW}; }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -261,54 +294,114 @@ with st.sidebar:
 
     st.caption("Paws gives general pet care info, not veterinary advice.")
 
-# ---------------------------------------------------------------------------
-# Header: title, description, and a status line like a terminal prompt
-# ---------------------------------------------------------------------------
-st.markdown('<div class="app-title">🐾 Doggie &amp; Kitty <span class="accent">Companion Co.</span></div>', unsafe_allow_html=True)
-st.write(
-    "Meet **Paws**, our pet care agent. Ask about dog and cat care, check grooming "
-    "prices, or book an appointment, and watch Paws use its tools to get it done."
-)
-status = '<span class="ok">● ready</span>' if ready else "○ not connected"
-st.markdown(
-    f'<div class="header-meta">{status} · {html.escape(provider)} · {html.escape(model or "no model")}'
-    f' · tools {"on" if use_tools else "off"} · {len(st.session_state.messages)} messages</div>',
-    unsafe_allow_html=True,
-)
 
 # ---------------------------------------------------------------------------
-# Show the conversation so far (user and bot look different)
+# Page layout: website on the left, Paws chat panel on the right
 # ---------------------------------------------------------------------------
-for message in st.session_state.messages:
-    if message["role"] == "user":
-        with st.chat_message("user", avatar=":material/person:"):
-            st.markdown(message["content"])
+site, chat = st.columns([3, 2], gap="large")
+
+IMAGE_DIR = Path(__file__).parent / "images"
+
+
+def find_image(name):
+    """Return images/<name>.jpg/.jpeg/.png/.webp if it exists, else None."""
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        path = IMAGE_DIR / f"{name}.{ext}"
+        if path.exists():
+            return str(path)
+    return None
+
+
+def pet_photo(name, caption, emoji):
+    """Show a pet photo, or a yellow emoji card if the photo file is missing."""
+    path = find_image(name)
+    if path:
+        st.image(path, use_container_width=True)
     else:
-        with st.chat_message("assistant", avatar="🐾"):
-            render_steps(message.get("steps") or [{"type": "text", "content": message["content"]}])
+        st.markdown(f'<div class="photo-placeholder">{emoji}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="photo-caption">{caption}</div>', unsafe_allow_html=True)
 
-# Empty chat: show a greeting and clickable example prompts
-if not st.session_state.messages:
-    with st.chat_message("assistant", avatar="🐾"):
-        st.markdown("Woof! Meow! 🐶🐱 How can I help you and your furry friend today? Try one of these:")
-    cols = st.columns(2)
-    for i, suggestion in enumerate(SUGGESTIONS):
-        if cols[i % 2].button(suggestion, key=f"suggest_{i}", use_container_width=True):
-            st.session_state.pending_prompt = suggestion
-            st.rerun()
+
+# ----- Left: the company website -----
+with site:
+    st.markdown('<div class="site-title">Doggie &amp; Kitty Companion Co.</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="site-text">Our business focuses on ensuring every pet gets the care and attention '
+        "they deserve. Every being deserves to be loved and cared for, and we are committed to providing "
+        "the best products and services for our furry friends. All our products are ethically sourced and "
+        "environmentally friendly, ensuring that we not only care for pets but also for the planet. "
+        "<br><br>Have a question? <b>Chat with Paws</b>, our AI assistant, on the right. Paws can answer pet "
+        "care questions and book your grooming appointment.</div>",
+        unsafe_allow_html=True,
+    )
+    st.write("")
+    dog_col, cat_col = st.columns(2, gap="large")
+    with dog_col:
+        pet_photo("miko", "Miko the dog", "🐶")
+    with cat_col:
+        pet_photo("myla", "Myla the cat", "🐱")
+
+    st.markdown('<div class="section-title">Grooming Services</div>', unsafe_allow_html=True)
+    # One yellow card per service, built from the same data Paws uses
+    for col, (service, info) in zip(st.columns(len(SERVICES)), SERVICES.items()):
+        col.markdown(
+            f'<div class="service-card"><h3>{html.escape(service)}</h3>'
+            f'<div class="price">${info["price_usd"]}</div>'
+            f'<div class="meta">{info["minutes"]} minutes</div>'
+            f'<p>{html.escape(info["includes"].capitalize())}.</p></div>',
+            unsafe_allow_html=True,
+        )
+    st.markdown(f'<div class="hours">🕘 Open {OPEN_HOURS} · Ask Paws to book a visit!</div>', unsafe_allow_html=True)
+
+# ----- Right: the Paws chat panel -----
+with chat:
+    panel = st.container(key="chat_panel")
+    with panel:
+        status = '<span class="ok">● ready</span>' if ready else "○ not connected"
+        st.markdown('<div class="chat-head">🐾 Chat with Paws</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="chat-meta">{status} · {html.escape(provider)} · {html.escape(model or "no model")}'
+            f' · tools {"on" if use_tools else "off"} · {len(st.session_state.messages)} messages</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Scrollable box that holds the conversation
+        history = st.container(height=560, key="chat_history")
+        with history:
+            # Show the conversation so far (user and bot look different)
+            for message in st.session_state.messages:
+                if message["role"] == "user":
+                    with st.chat_message("user", avatar=":material/person:"):
+                        st.markdown(message["content"])
+                else:
+                    with st.chat_message("assistant", avatar="🐾"):
+                        render_steps(message.get("steps") or [{"type": "text", "content": message["content"]}])
+
+            # Empty chat: greeting plus clickable example questions
+            if not st.session_state.messages:
+                with st.chat_message("assistant", avatar="🐾"):
+                    st.markdown("Woof! Meow! 🐶🐱 I'm **Paws**. How can I help you and your furry friend today?")
+                for i, suggestion in enumerate(SUGGESTIONS):
+                    if st.button(suggestion, key=f"suggest_{i}", use_container_width=True):
+                        st.session_state.pending_prompt = suggestion
+                        st.rerun()
+                if not ready:
+                    st.info("Paste your OpenAI API key in the sidebar (open it with **>>** at the top left) to start.")
+
+        typed = st.chat_input("Ask Paws anything about your pet…", disabled=not ready)
 
 # ---------------------------------------------------------------------------
 # Handle a new message (typed, or clicked from the suggestions)
 # ---------------------------------------------------------------------------
-typed = st.chat_input("Ask Paws anything about your pet…", disabled=not ready)
 prompt = typed or st.session_state.pending_prompt
 st.session_state.pending_prompt = None
 
 if prompt and ready:
     # 1. Save and show the user's message
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user", avatar=":material/person:"):
-        st.markdown(prompt)
+    with history:
+        with st.chat_message("user", avatar=":material/person:"):
+            st.markdown(prompt)
 
     # 2. Build what the model sees: system prompt + plain role/content history
     api_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -316,7 +409,7 @@ if prompt and ready:
 
     # 3. Run the agent and draw its output live, step by step
     steps = []  # what we save: text blocks and tool calls, in order
-    with st.chat_message("assistant", avatar="🐾"):
+    with history, st.chat_message("assistant", avatar="🐾"):
         thinking = st.empty()
         thinking.markdown('<span class="thinking">✻ Paws is thinking…</span>', unsafe_allow_html=True)
         # Placeholders for the text block / tool line currently being drawn
@@ -363,4 +456,4 @@ if prompt and ready:
     #    time; "steps" lets us redraw tool calls after a rerun.
     reply_text = "\n\n".join(s["content"] for s in steps if s["type"] == "text").strip()
     st.session_state.messages.append({"role": "assistant", "content": reply_text or "(done)", "steps": steps})
-    st.rerun()  # refresh the sidebar (new appointments) and header counts
+    st.rerun()  # refresh the sidebar (new appointments) and the message count

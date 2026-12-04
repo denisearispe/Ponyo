@@ -1,6 +1,8 @@
 # 🐾 Paws – Doggie & Kitty Companion Co. Pet Care Agent
 
-A Streamlit chatbot with a terminal-inspired, Claude-Code-style interface.
+A Streamlit app that looks like the Doggie & Kitty Companion Co. website (blue
+page, white lettering, yellow borders, pet photos and grooming services) with
+an AI chatbot panel on the right side.
 **Paws** answers dog and cat care questions and, because it is an **AI agent**,
 it can also *do things*: look up grooming prices, book and cancel grooming
 appointments, and convert pet ages to human years. Every tool call is shown
@@ -29,6 +31,10 @@ It runs on an **OpenAI** model by default, or on a free local model through
 - **Suggestion buttons** to start a conversation in one click.
 - **No secrets in code**: the API key comes from `st.secrets` or an
   environment variable.
+
+## Pet photos
+Put `miko.jpg` (dog) and `myla.jpg` (cat) in the `images` folder. Without
+them the site shows 🐶 / 🐱 cards instead.
 
 ## How to run
 
@@ -79,7 +85,8 @@ If Ollama runs somewhere other than `http://localhost:11434`, set
 | `app.py` | Streamlit interface, chat history and streaming display |
 | `agent.py` | Tool functions, tool descriptions and the agent loop |
 | `requirements.txt` | Python packages needed |
-| `.streamlit/config.toml` | Dark theme |
+| `.streamlit/config.toml` | Blue and yellow theme |
+| `images/` | Pet photos shown on the site |
 | `.streamlit/secrets.toml.example` | Template for your API key |
 | `.gitignore` | Keeps `secrets.toml` (your key) out of GitHub |
 

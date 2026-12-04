@@ -1,8 +1,7 @@
-# Dark, terminal-inspired theme with the Doggie & Kitty yellow as the accent
+# Blue website with yellow accents, matching the Doggie & Kitty design
 [theme]
 base = "dark"
-primaryColor = "#E8B94A"
-backgroundColor = "#1a1918"
-secondaryBackgroundColor = "#232220"
-textColor = "#ece9e1"
-font = "sans serif"
+primaryColor = "#F2D14B"
+backgroundColor = "#4A72E3"
+secondaryBackgroundColor = "#1E2230"
+textColor = "#FFFFFF"
