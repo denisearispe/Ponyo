@@ -11,6 +11,7 @@ It works with OpenAI and with Ollama, because Ollama offers the same
 OpenAI-style API on http://localhost:11434/v1.
 """
 
+import datetime as dt
 import json
 import random
 
@@ -36,6 +37,8 @@ SERVICES = {
 }
 
 OPEN_HOURS = "Tuesday to Saturday, 9:00 to 17:00"
+OPEN_DAYS = {1, 2, 3, 4, 5}  # Monday is 0, so this is Tuesday..Saturday
+OPENING, CLOSING = dt.time(9, 0), dt.time(17, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +54,19 @@ def book_appointment(store, pet_name, pet_type, service, date, time):
     """Book a grooming appointment and return a confirmation."""
     if service not in SERVICES:
         return {"error": f"Unknown service '{service}'. Choose one of: {list(SERVICES)}"}
+
+    # Check the date and time make sense and fall inside opening hours
+    try:
+        start = dt.datetime.strptime(f"{date} {time}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        return {"error": "Use the date format YYYY-MM-DD and time format HH:MM."}
+    end = start + dt.timedelta(minutes=SERVICES[service]["minutes"])
+    if start < dt.datetime.now():
+        return {"error": "That time is in the past. Ask for a future date."}
+    if start.weekday() not in OPEN_DAYS:
+        return {"error": f"We're closed on {start:%A}s. Open hours: {OPEN_HOURS}."}
+    if start.time() < OPENING or end.time() > CLOSING or end.date() != start.date():
+        return {"error": f"{service} takes {SERVICES[service]['minutes']} minutes and must fit within {OPEN_HOURS}."}
 
     # Do not allow two bookings in the same slot
     for appt in store["appointments"]:

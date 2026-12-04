@@ -14,7 +14,7 @@ Run with:  python -m streamlit run app.py
 import html
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 
 import streamlit as st
 from openai import OpenAI
@@ -67,10 +67,19 @@ st.markdown(
 # ---------------------------------------------------------------------------
 # System prompt: gives Paws its purpose, personality and rules
 # ---------------------------------------------------------------------------
+# The next 14 days with weekday names, so the model never guesses a date
+CALENDAR = "\n".join(
+    f"- {date.today() + timedelta(days=i):%A %Y-%m-%d}" + (" (today)" if i == 0 else "")
+    for i in range(14)
+)
+
 SYSTEM_PROMPT = f"""You are Paws, the friendly assistant agent for Doggie & Kitty
 Companion Co., a pet care business that believes every pet deserves love and
 care. All of our products are ethically sourced and environmentally friendly.
-Today's date is {date.today().isoformat()}.
+Today is {date.today():%A %Y-%m-%d}.
+Use this calendar to turn words like "Monday" or "next Friday" into dates
+(never work out dates yourself):
+{CALENDAR}
 
 You can use tools:
 - get_services: grooming menu, prices and opening hours. Use it before
