@@ -36,18 +36,18 @@ It runs on an **OpenAI** model by default, or on a free local model through
    ```bash
    pip install -r requirements.txt
    ```
-2. Add your OpenAI API key. Copy the example secrets file:
-   ```bash
-   cp .streamlit/secrets.toml.example .streamlit/secrets.toml
-   ```
-   (on Windows: `copy .streamlit\secrets.toml.example .streamlit\secrets.toml`)
-   and paste your key into `.streamlit/secrets.toml`. Or set the
-   `OPENAI_API_KEY` environment variable instead.
-3. Start the app:
+2. Start the app:
    ```bash
    python -m streamlit run app.py
    ```
-4. Open http://localhost:8501 and start chatting.
+3. Open http://localhost:8501 and paste your OpenAI API key into the
+   **OpenAI API key** box in the sidebar. The key is only kept in memory
+   and is never written in the code.
+
+   To skip this step every time, save the key in `.streamlit/secrets.toml`
+   (copy `.streamlit/secrets.toml.example`) or set the `OPENAI_API_KEY`
+   environment variable.
+4. Start chatting.
 
 ### Optional: run with a free local model (Ollama)
 1. Install Ollama from https://ollama.com and open it.
