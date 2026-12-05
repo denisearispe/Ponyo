@@ -29,8 +29,8 @@ It runs on an **OpenAI** model by default, or on a free local model through
 - **Sidebar**: choose OpenAI or Ollama, pick a model, turn agent tools
   on/off, see your appointments, and **Clear chat**.
 - **Suggestion buttons** to start a conversation in one click.
-- **No secrets in code**: the API key comes from `st.secrets` or an
-  environment variable.
+- **No secrets in code**: the API key comes from the sidebar password box,
+  `st.secrets`, or an environment variable.
 
 ## Pet photos
 Put your pet photos in the `images` folder. Each file name becomes the
@@ -76,9 +76,8 @@ The key is never written in the code.
    ollama pull llama3.1
    ```
    (`qwen2.5` and `mistral-nemo` also work well with tools.)
-3. Start the app. Ollama needs **no API key**: if you haven't added an
-   OpenAI key, the app opens on **Ollama (local)** automatically. Otherwise
-   pick it in the sidebar.
+3. Start the app and choose **Ollama (local)** in the sidebar. Ollama needs
+   **no API key**.
 
 If a model doesn't support tools, Paws automatically answers without them.
 If Ollama runs somewhere other than `http://localhost:11434`, set
