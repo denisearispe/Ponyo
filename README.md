@@ -34,8 +34,10 @@ It runs on an **OpenAI** model by default, or on a free local model through
 
 ## Pet photos
 Put your pet photos in the `images` folder. Each file name becomes the
-caption (`tigger.png` shows as "Tigger"). Without photos the site shows
-🐶 / 🐱 cards instead.
+caption (`tigger.png` shows as "Tigger"). If there is no local `images`
+folder (for example only `app.py` was downloaded), the app loads the photos
+from this GitHub repository's `images` folder. Without photos anywhere it
+shows 🐶 / 🐱 cards instead.
 
 ## Quick start (for grading)
 Everything is in **one file, `app.py`**. It runs on its own, and the other

@@ -21,6 +21,7 @@ import html
 import json
 import os
 import random
+import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -353,7 +354,8 @@ st.markdown(
         font-weight: 600; margin: 1.8rem 0 0.9rem 0; display: inline-block;
         border-bottom: 4px solid {YELLOW}; padding-bottom: 0.15rem; }}
 
-    [data-testid="stImage"] img {{ border: 5px solid {YELLOW}; border-radius: 16px; }}
+    [data-testid="stImage"] img {{ border: 5px solid {YELLOW}; border-radius: 16px;
+        height: 420px !important; object-fit: cover; }}
     .photo-placeholder {{ border: 5px solid {YELLOW}; background: rgba(30, 34, 48, 0.35); border-radius: 16px;
         height: 300px; display: flex; align-items: center; justify-content: center; font-size: 6rem; }}
     .photo-caption {{ text-align: center; color: #ffffff; font-size: 0.95rem; margin-top: 0.4rem; }}
@@ -608,16 +610,44 @@ IMAGE_DIR = Path(__file__).parent / "images"
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
-def pet_photos():
-    """Find every photo in the images folder, sorted by file name.
+# If there's no local images folder (for example only app.py was downloaded),
+# the photos are loaded from this project's GitHub repository instead.
+GITHUB_IMAGES = "https://api.github.com/repos/denisearispe/Ponyo/contents/images"
 
-    Returns a list of (path, caption) pairs. The caption comes from the
-    file name, so images/tigger.png is shown as "Tigger".
+
+def caption_from(filename):
+    """'tigger.PNG' -> 'Tigger'"""
+    return Path(filename).stem.replace("_", " ").replace("-", " ").title()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def github_photos():
+    """Download the pet photos from GitHub. Returns [(bytes, caption)] or []."""
+    try:
+        with urllib.request.urlopen(GITHUB_IMAGES, timeout=5) as response:
+            files = json.load(response)
+        photos = []
+        for f in sorted(files, key=lambda f: f["name"].lower()):
+            if Path(f["name"]).suffix.lower() in IMAGE_TYPES:
+                with urllib.request.urlopen(f["download_url"], timeout=10) as image:
+                    photos.append((image.read(), caption_from(f["name"])))
+        return photos
+    except Exception:
+        return []  # offline or not found: the page shows emoji cards instead
+
+
+def pet_photos():
+    """Find the pet photos, sorted by file name.
+
+    Looks in the local images folder first, then on GitHub. Returns a list
+    of (image, caption) pairs; the caption comes from the file name, so
+    tigger.png is shown as "Tigger".
     """
-    if not IMAGE_DIR.exists():
-        return []
-    photos = sorted(p for p in IMAGE_DIR.iterdir() if p.suffix.lower() in IMAGE_TYPES)
-    return [(str(p), p.stem.replace("_", " ").replace("-", " ").title()) for p in photos]
+    if IMAGE_DIR.exists():
+        local = sorted(p for p in IMAGE_DIR.iterdir() if p.suffix.lower() in IMAGE_TYPES)
+        if local:
+            return [(str(p), caption_from(p.name)) for p in local]
+    return github_photos()
 
 
 # ----- Left: the company website -----
@@ -637,9 +667,9 @@ with site:
     # cards if the folder is empty
     photos = pet_photos()
     if photos:
-        for col, (path, caption) in zip(st.columns(len(photos[:3]), gap="large"), photos[:3]):
+        for col, (image, caption) in zip(st.columns(len(photos[:3]), gap="large"), photos[:3]):
             with col:
-                st.image(path, use_container_width=True)
+                st.image(image, use_container_width=True)
                 st.markdown(f'<div class="photo-caption">{html.escape(caption)}</div>', unsafe_allow_html=True)
     else:
         for col, emoji in zip(st.columns(2, gap="large"), ["🐶", "🐱"]):
