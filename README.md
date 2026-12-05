@@ -33,8 +33,9 @@ It runs on an **OpenAI** model by default, or on a free local model through
   environment variable.
 
 ## Pet photos
-Put `miko.jpg` (dog) and `myla.jpg` (cat) in the `images` folder. Without
-them the site shows 🐶 / 🐱 cards instead.
+Put your pet photos in the `images` folder. Each file name becomes the
+caption (`tigger.png` shows as "Tigger"). Without photos the site shows
+🐶 / 🐱 cards instead.
 
 ## How to run
 

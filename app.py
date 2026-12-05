@@ -135,8 +135,8 @@ Style:
 # Example prompts shown as buttons when the chat is empty
 SUGGESTIONS = [
     "What grooming services do you offer?",
-    "Book a Bath and Cut for my dog Miko this Saturday at 10am",
-    "My cat Myla is 7, how old is that in human years?",
+    "Book a Bath and Cut for my dog this Saturday at 10am",
+    "My cat is 7, how old is that in human years?",
     "Tips for keeping a pug cool in summer?",
 ]
 
@@ -303,23 +303,19 @@ site, chat = st.columns([3, 2], gap="large")
 IMAGE_DIR = Path(__file__).parent / "images"
 
 
-def find_image(name):
-    """Return images/<name>.jpg/.jpeg/.png/.webp if it exists, else None."""
-    for ext in ("jpg", "jpeg", "png", "webp"):
-        path = IMAGE_DIR / f"{name}.{ext}"
-        if path.exists():
-            return str(path)
-    return None
+IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
-def pet_photo(name, caption, emoji):
-    """Show a pet photo, or a yellow emoji card if the photo file is missing."""
-    path = find_image(name)
-    if path:
-        st.image(path, use_container_width=True)
-    else:
-        st.markdown(f'<div class="photo-placeholder">{emoji}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="photo-caption">{caption}</div>', unsafe_allow_html=True)
+def pet_photos():
+    """Find every photo in the images folder, sorted by file name.
+
+    Returns a list of (path, caption) pairs. The caption comes from the
+    file name, so images/tigger.png is shown as "Tigger".
+    """
+    if not IMAGE_DIR.exists():
+        return []
+    photos = sorted(p for p in IMAGE_DIR.iterdir() if p.suffix.lower() in IMAGE_TYPES)
+    return [(str(p), p.stem.replace("_", " ").replace("-", " ").title()) for p in photos]
 
 
 # ----- Left: the company website -----
@@ -335,11 +331,17 @@ with site:
         unsafe_allow_html=True,
     )
     st.write("")
-    dog_col, cat_col = st.columns(2, gap="large")
-    with dog_col:
-        pet_photo("miko", "Miko the dog", "🐶")
-    with cat_col:
-        pet_photo("myla", "Myla the cat", "🐱")
+    # Pet photos side by side (any photos in the images folder), or emoji
+    # cards if the folder is empty
+    photos = pet_photos()
+    if photos:
+        for col, (path, caption) in zip(st.columns(len(photos[:3]), gap="large"), photos[:3]):
+            with col:
+                st.image(path, use_container_width=True)
+                st.markdown(f'<div class="photo-caption">{html.escape(caption)}</div>', unsafe_allow_html=True)
+    else:
+        for col, emoji in zip(st.columns(2, gap="large"), ["🐶", "🐱"]):
+            col.markdown(f'<div class="photo-placeholder">{emoji}</div>', unsafe_allow_html=True)
 
     st.markdown('<div class="section-title">Grooming Services</div>', unsafe_allow_html=True)
     # One yellow card per service, built from the same data Paws uses

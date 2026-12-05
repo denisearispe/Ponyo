@@ -1,9 +1,6 @@
 # Pet photos
 
-Put your two photos in this folder with these names:
-
-- `miko.jpg` – Miko the dog
-- `myla.jpg` – Myla the cat
-
-`.png`, `.jpeg` and `.webp` work too. If a photo is missing, the site shows a
-🐶 / 🐱 card in its place.
+Put your pet photos in this folder (`.jpg`, `.jpeg`, `.png` or `.webp`).
+Each photo's file name becomes its caption, so `tigger.png` shows as
+"Tigger". Up to three photos are shown side by side. If the folder has no
+photos, the site shows 🐶 / 🐱 cards instead.
