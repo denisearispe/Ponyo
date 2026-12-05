@@ -453,11 +453,13 @@ def get_setting(name, default=None):
 
     This keeps the API key out of the code.
     """
-    try:
-        if name in st.secrets:
-            return st.secrets[name]
-    except Exception:
-        pass  # no secrets.toml file, that's fine
+    secrets_files = [Path(".streamlit/secrets.toml"), Path.home() / ".streamlit" / "secrets.toml"]
+    if any(f.exists() for f in secrets_files):
+        try:
+            if name in st.secrets:
+                return st.secrets[name]
+        except Exception:
+            pass  # unreadable secrets file: fall back to the environment variable
     return os.environ.get(name, default)
 
 
@@ -607,6 +609,16 @@ site, chat = st.columns([3, 2], gap="large")
 IMAGE_DIR = Path(__file__).parent / "images"
 
 
+def styled_container(key, **options):
+    """st.container with a CSS key. Older Streamlit versions don't support
+    `key`, so there we use a plain container (the app still works, it is just
+    less styled)."""
+    try:
+        return st.container(key=key, **options)
+    except TypeError:
+        return st.container(**options)
+
+
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
@@ -669,7 +681,10 @@ with site:
     if photos:
         for col, (image, caption) in zip(st.columns(len(photos[:3]), gap="large"), photos[:3]):
             with col:
-                st.image(image, use_container_width=True)
+                try:
+                    st.image(image, use_container_width=True)
+                except TypeError:  # older Streamlit names this option differently
+                    st.image(image, use_column_width=True)
                 st.markdown(f'<div class="photo-caption">{html.escape(caption)}</div>', unsafe_allow_html=True)
     else:
         for col, emoji in zip(st.columns(2, gap="large"), ["🐶", "🐱"]):
@@ -689,7 +704,7 @@ with site:
 
 # ----- Right: the Paws chat panel -----
 with chat:
-    panel = st.container(key="chat_panel")
+    panel = styled_container("chat_panel")
     with panel:
         status = '<span class="ok">● ready</span>' if ready else "○ not connected"
         st.markdown('<div class="chat-head">🐾 Chat with Paws</div>', unsafe_allow_html=True)
@@ -700,12 +715,12 @@ with chat:
         )
 
         # Scrollable box that holds the conversation
-        history = st.container(height=560, key="chat_history")
+        history = styled_container("chat_history", height=560)
         with history:
             # Show the conversation so far (user and bot look different)
             for message in st.session_state.messages:
                 if message["role"] == "user":
-                    with st.chat_message("user", avatar=":material/person:"):
+                    with st.chat_message("user"):
                         st.markdown(message["content"])
                 else:
                     with st.chat_message("assistant", avatar="🐾"):
@@ -734,7 +749,7 @@ if prompt and ready:
     # 1. Save and show the user's message
     st.session_state.messages.append({"role": "user", "content": prompt})
     with history:
-        with st.chat_message("user", avatar=":material/person:"):
+        with st.chat_message("user"):
             st.markdown(prompt)
 
     # 2. Build what the model sees: system prompt + plain role/content history
