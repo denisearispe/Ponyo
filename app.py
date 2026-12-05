@@ -344,6 +344,12 @@ st.markdown(
     .st-key-chat_panel [data-testid="stChatInput"], .st-key-chat_panel [data-testid="stChatInput"] > div,
     .st-key-chat_panel textarea {{ background: #2c3456 !important; color: #ffffff !important; }}
     .st-key-chat_panel textarea::placeholder {{ color: #9aa3c7 !important; }}
+    /* Info notes and input hints readable on every theme */
+    [data-testid="stAlert"], [data-testid="stAlert"] > div, [data-testid="stAlertContainer"] {{
+        background: #2c3456 !important; color: #ffffff !important; }}
+    [data-testid="stAlert"] * {{ color: #ffffff !important; }}
+    input::placeholder, textarea::placeholder,
+    [data-testid="stChatInput"] textarea::placeholder {{ color: #b3bbdc !important; opacity: 1 !important; }}
 
     /* ----- Website side: white lettering, yellow borders ----- */
     .site-title {{ font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #ffffff; font-size: clamp(2rem, 2.5vw, 3.2rem);
