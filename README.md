@@ -17,7 +17,7 @@ It runs on an **OpenAI** model by default, or on a free local model through
 - **Memory**: the chat history is kept in `st.session_state.messages` as a
   list of `{"role": ..., "content": ...}` dictionaries, so it survives reruns.
   Booked appointments are stored in `st.session_state` too.
-- **Agent tools** (`agent.py`): the model can call these Python functions:
+- **Agent tools** (Part 1 of `app.py`): the model can call these Python functions:
   | Tool | What it does |
   |------|--------------|
   | `get_services` | Grooming menu, prices and opening hours |
@@ -36,6 +36,17 @@ It runs on an **OpenAI** model by default, or on a free local model through
 Put your pet photos in the `images` folder. Each file name becomes the
 caption (`tigger.png` shows as "Tigger"). Without photos the site shows
 🐶 / 🐱 cards instead.
+
+## Quick start (for grading)
+Everything is in **one file, `app.py`**. It runs on its own, and the other
+files only add the theme colors and pet photos.
+```bash
+pip install streamlit openai
+python -m streamlit run app.py
+```
+Then paste the class OpenAI API key into the **OpenAI API key** box in the
+sidebar (or set the `OPENAI_API_KEY` environment variable before running).
+The key is never written in the code.
 
 ## How to run
 
@@ -74,7 +85,7 @@ If Ollama runs somewhere other than `http://localhost:11434`, set
 ## How the agent works
 1. The user's message is added to `st.session_state.messages`.
 2. `app.py` sends the system prompt plus the whole history to the model,
-   together with a description of each tool (`TOOLS` in `agent.py`).
+   together with a description of each tool (`TOOLS` in `app.py`).
 3. If the model wants to use a tool, `run_agent` runs the matching Python
    function, sends the result back, and asks the model again.
 4. When the model answers with plain text, it is streamed to the screen and
@@ -83,8 +94,7 @@ If Ollama runs somewhere other than `http://localhost:11434`, set
 ## Files
 | File | Purpose |
 |------|---------|
-| `app.py` | Streamlit interface, chat history and streaming display |
-| `agent.py` | Tool functions, tool descriptions and the agent loop |
+| `app.py` | The whole app: Part 1 is the agent (tools + tool-calling loop), Part 2 is the Streamlit interface |
 | `requirements.txt` | Python packages needed |
 | `.streamlit/config.toml` | Blue and yellow theme |
 | `images/` | Pet photos shown on the site |
